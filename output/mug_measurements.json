@@ -1,0 +1,19 @@
+{
+  "width_cm": 15.0,
+  "height_cm": 52.7,
+  "true_width_cm": 12.0,
+  "true_height_cm": 35.0,
+  "error_width_cm": 3.0,
+  "error_height_cm": 17.7,
+  "baseline_cm": 13.67,
+  "detected_depth_cm": 89.9,
+  "detected_class": "mug",
+  "detected_confidence": 0.954,
+  "yolo_box": [
+    50,
+    51,
+    214,
+    479
+  ],
+  "method": "manual"
+}

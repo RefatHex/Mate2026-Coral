@@ -1,0 +1,10 @@
+{
+  "width_cm": 9.7,
+  "height_cm": 1.6,
+  "true_width_cm": 8.0,
+  "true_height_cm": 26.0,
+  "error_width_cm": 1.7,
+  "error_height_cm": 24.4,
+  "baseline_cm": 13.95,
+  "detected_mug_depth_cm": 55.3
+}
