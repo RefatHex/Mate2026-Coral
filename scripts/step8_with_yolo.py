@@ -909,6 +909,32 @@ right_rect = cv2.remap(frame_r, map1_r, map2_r, cv2.INTER_LINEAR)
 lg = cv2.cvtColor(left_rect, cv2.COLOR_BGR2GRAY)
 rg = cv2.cvtColor(right_rect, cv2.COLOR_BGR2GRAY)
 
+# FIX 1: Re-run YOLO on the RECTIFIED left image.
+# The live detection ran on the raw (unrectified) frame.  After rectification
+# pixel coordinates shift by tens of pixels (undistortion + epipolar rotation),
+# so the raw-frame box is misaligned with the rectified depth map.  Re-detecting
+# on left_rect gives coordinates that are valid in the rectified space.
+print("  Re-detecting on rectified frame (aligning box to depth map)...")
+_rect_results = model(left_rect, verbose=False, conf=0.2)
+_best_conf_r = 0
+for _res in _rect_results:
+    for _box in _res.boxes:
+        _cls_id  = int(_box.cls[0])
+        _cls_name = model.names[_cls_id]
+        _conf    = float(_box.conf[0])
+        if TARGET_CLASSES is not None and _cls_name not in TARGET_CLASSES:
+            continue
+        if _conf > _best_conf_r:
+            _best_conf_r = _conf
+            _xr1, _yr1, _xr2, _yr2 = _box.xyxy[0].cpu().numpy().astype(int)
+            detected_box   = (_xr1, _yr1, _xr2, _yr2)
+            detected_class = _cls_name
+            detected_conf  = _conf
+if _best_conf_r > 0:
+    print(f"  Re-detected: {detected_class} ({detected_conf:.0%})  box {detected_box}")
+else:
+    print("  WARNING: No detection on rectified frame — using live box (may be misaligned).")
+
 print("  Trying stereo settings...")
 configs = [
     {"name": "Fine",   "block": 5,  "uniq": 5, "spWin": 200, "spRange": 2},
@@ -954,7 +980,12 @@ if len(valid_d) > disparity.size * 0.03:
     disparity_final = disparity.copy()
     disparity_final[disparity <= 0] = disp_filled[disparity <= 0]
     print(f"  Holes filled: {(disparity_final > 0).sum()/disparity_final.size*100:.1f}%")
+    # FIX 2: remember which pixels were REAL before inpainting.
+    # depth_map must only use real SGBM disparities, not synthetic fill values.
+    real_disp_mask = (disparity > 0).copy()
     disparity = disparity_final
+else:
+    real_disp_mask = (disparity > 0)
 
 points_3D = cv2.reprojectImageTo3D(disparity, Q)
 
@@ -969,8 +1000,9 @@ print(f"  YOLO box: ({x1},{y1}) to ({x2},{y2})  size {x2-x1}x{y2-y1}px")
 yolo_mask = np.zeros((h_img, w_img), dtype=bool)
 yolo_mask[y1:y2, x1:x2] = True
 
+# FIX 2 cont.: build depth_map from REAL disparities only (not inpainted fill).
 depth_map = np.zeros_like(disparity)
-vm = disparity > 0
+vm = real_disp_mask          # only genuine SGBM pixels
 depth_map[vm] = f_from_Q * baseline / disparity[vm] * 100
 
 box_depths = depth_map[y1:y2, x1:x2]
@@ -1006,11 +1038,14 @@ def get_3D_pt(x, y, window=15):
 
 mid_y = (y1 + y2) // 2
 mid_x = (x1 + x2) // 2
+# FIX 3: get_3D_pt uses a ±7 px window.  With only 5 px inset the window
+# extended 2 px outside the box and sampled background pixels.  Use 10 px
+# inset so the full window stays inside the object region.
 auto_points = {
-    'LEFT':   (x1 + 5, mid_y),
-    'RIGHT':  (x2 - 5, mid_y),
-    'BOTTOM': (mid_x, y2 - 5),
-    'TOP':    (mid_x, y1 + 5),
+    'LEFT':   (x1 + 10, mid_y),
+    'RIGHT':  (x2 - 10, mid_y),
+    'BOTTOM': (mid_x, y2 - 10),
+    'TOP':    (mid_x, y1 + 10),
 }
 print("\n  Auto measurement points (from YOLO box):")
 auto_3d = {}

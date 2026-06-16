@@ -1,10 +1,26 @@
 {
-  "width_cm": 43.3,
-  "height_cm": 42.6,
+  "width_cm": 10.2,
+  "height_cm": 30.1,
   "true_width_cm": 8.0,
   "true_height_cm": 24.0,
-  "error_width_cm": 35.3,
-  "error_height_cm": 18.6,
+  "error_width_cm": 2.2,
+  "error_height_cm": 6.1,
+  "stereo_depth_cm": 85.3,
+  "pinhole_depth_cm": 57.5,
   "baseline_cm": 7.17,
-  "detected_mug_depth_cm": 218.6
+  "focal_px": 1551.0,
+  "detected_class": "mug",
+  "detected_confidence": 0.959,
+  "yolo_box": [
+    953,
+    0,
+    1160,
+    676
+  ],
+  "clean_extent_box": [
+    963,
+    91,
+    1149,
+    638
+  ]
 }
